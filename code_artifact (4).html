@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Время намаза - Россия</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Шрифт для арабского текста -->
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            padding-bottom: 120px;
+            background-color: #0f172a; 
+            min-height: 100vh;
+            margin: 0;
+            user-select: none;
+        }
+        
+        .font-arabic { font-family: 'Amiri', serif; }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(52, 211, 153, 0.4); }
+            50% { box-shadow: 0 0 25px rgba(52, 211, 153, 0.7); }
+        }
+        
+        .active-prayer {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(52, 211, 153, 0.6);
+            animation: pulse-glow 2s infinite;
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .tap-effect { position: relative; }
+        .tap-effect:active {
+            transform: scale(0.95);
+            background: rgba(52, 211, 153, 0.2);
+        }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: flex; animation: fadeIn 0.3s ease-in-out; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+
+        .tracker-btn.completed {
+            background: rgba(52, 211, 153, 0.2);
+            border-color: rgba(52, 211, 153, 0.8);
+            color: rgba(52, 211, 153, 1);
+        }
+        .tracker-btn.completed i { opacity: 1; }
+        .tracker-btn i { opacity: 0; transition: opacity 0.2s; }
+
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(52, 211, 153, 0.5);
+            transform: scale(0);
+            animation: ripple-anim 0.6s linear;
+            pointer-events: none;
+        }
+        @keyframes ripple-anim { to { transform: scale(4); opacity: 0; } }
+        
+        @keyframes heart-burst {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.4); color: #ef4444; }
+            100% { transform: scale(1); color: #ef4444; }
+        }
+        .liked-heart { animation: heart-burst 0.4s forwards; color: #ef4444; }
+        .stroke-round { stroke-linecap: round; }
+
+        .reader-slide-in {
+            transform: translateX(0) !important;
+            opacity: 1 !important;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-teal-900 to-slate-900 text-white font-sans">
+
+    <!-- Шапка с выбором города -->
+    <header class="container mx-auto px-4 py-5 max-w-md flex justify-between items-center relative z-20">
+        <button onclick="openCityModal()" class="glass-card rounded-2xl px-4 py-2 flex items-center gap-2 active:scale-95 transition-transform border-emerald-500/30 hover:bg-white/5">
+            <i class="ph-fill ph-map-pin text-emerald-400 text-xl"></i>
+            <div class="text-left">
+                <h1 id="current-city-name" class="text-lg font-bold text-white leading-tight">Норильск</h1>
+                <p id="current-date" class="text-[10px] text-emerald-100/70">Загрузка...</p>
+            </div>
+            <i class="ph ph-caret-down text-emerald-400 ml-1"></i>
+        </button>
+        <div class="text-right flex items-center gap-3">
+            <button onclick="openChangelogModal(true)" class="w-8 h-8 rounded-full glass-card flex items-center justify-center text-emerald-400 active:scale-90 transition-transform">
+                <i class="ph ph-bell-ringing"></i>
+            </button>
+            <p id="current-time" class="text-3xl font-light text-white font-mono">--:--</p>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 max-w-md relative z-10">
+        
+        <!-- === НАМАЗ И ТРЕКЕР === -->
+        <div id="tab-namaz" class="tab-content active flex-col">
+            <section class="glass-card rounded-3xl p-6 mb-6 text-center relative overflow-hidden shadow-lg">
+                <div class="absolute -right-6 -top-6 text-emerald-500/20"><i class="ph-fill ph-moon-stars text-9xl"></i></div>
+                <p class="text-xs text-emerald-200 uppercase tracking-widest font-semibold mb-2 relative z-10">Следующая молитва</p>
+                <h2 id="next-prayer-name" class="text-4xl font-bold text-white mb-2 relative z-10">...</h2>
+                <div class="flex items-center justify-center gap-2 text-emerald-300 relative z-10 mb-4">
+                    <i class="ph ph-clock text-xl"></i>
+                    <span id="next-prayer-time" class="text-xl font-medium">--:--</span>
+                </div>
+                <div class="bg-black/40 rounded-2xl p-3 inline-block relative z-10 min-w-[220px] border border-white/5">
+                    <p class="text-[10px] text-emerald-100/70 mb-1 uppercase tracking-wider">Осталось времени</p>
+                    <p id="countdown" class="text-3xl font-mono font-bold text-emerald-400">00:00:00</p>
+                </div>
+            </section>
+            
+            <!-- Прогресс трекера намазов -->
+            <div class="glass-card rounded-2xl p-4 mb-4">
+                <div class="flex justify-between items-end mb-2">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <h3 class="text-sm font-bold text-emerald-100">Трекер намазов</h3>
+                            <div class="flex items-center gap-1 bg-amber-500/20 border border-amber-500/30 text-amber-400 px-2 py-0.5 rounded-lg shadow-[0_0_10px_rgba(245,158,11,0.2)]">
+                                <i class="ph-fill ph-fire"></i><span id="streak-count" class="text-[10px] font-bold">0</span>
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-emerald-200/60 uppercase">Ваш прогресс на сегодня</p>
+                    </div>
+                    <span id="tracker-progress-text" class="text-emerald-400 font-bold font-mono">0/5</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden border border-white/5">
+                    <div id="tracker-progress-bar" class="bg-gradient-to-r from-emerald-500 to-teal-400 h-2 rounded-full transition-all duration-500 w-0"></div>
+                </div>
+            </div>
+
+            <!-- Аят о намазе -->
+            <div class="glass-card rounded-2xl p-5 mb-4 relative overflow-hidden group cursor-pointer active:scale-95 transition-transform" onclick="changeNamazAyah()">
+                <div class="absolute -right-4 -top-4 text-emerald-500/10 transition-transform group-hover:rotate-12 group-hover:scale-110 duration-500 pointer-events-none">
+                    <i class="ph-fill ph-book-open text-7xl"></i>
+                </div>
+                <div class="relative z-10 pointer-events-none">
+                    <h3 class="text-[10px] font-bold text-emerald-200/60 uppercase tracking-wider mb-2 flex items-center gap-1">
+                        <i class="ph-fill ph-quotes text-emerald-400"></i> Коран о намазе
+                    </h3>
+                    <p id="namaz-ayah-text" class="text-sm text-white/90 italic leading-relaxed transition-opacity duration-300">...</p>
+                    <p id="namaz-ayah-source" class="text-[10px] text-emerald-400 font-bold mt-3 text-right transition-opacity duration-300">...</p>
+                </div>
+            </div>
+
+            <div id="loading-indicator" class="text-center py-4 text-emerald-400 hidden">
+                <i class="ph ph-spinner animate-spin text-3xl"></i><p class="text-sm mt-2">Загрузка расписания...</p>
+            </div>
+
+            <section class="flex flex-col gap-3" id="prayers-list"></section>
+        </div>
+
+        <!-- === УМНЫЙ ТАСБИХ === -->
+        <div id="tab-dhikr" class="tab-content flex-col items-center py-6">
+            <h2 class="text-2xl font-bold mb-4 text-emerald-100">Умный Тасбих</h2>
+            <div class="glass-card rounded-2xl p-5 w-full max-w-xs mb-8 flex flex-col items-center gap-2 relative shadow-lg">
+                <select id="dhikr-phrase" onchange="changeDhikrPhrase()" class="w-full bg-slate-900/50 border border-emerald-500/30 text-white font-medium rounded-xl p-3 outline-none appearance-none text-center cursor-pointer mb-2">
+                    <option value="subhanallah">Субханаллах (33)</option>
+                    <option value="alhamdulillah">Альхамдулиллях (33)</option>
+                    <option value="allahuakbar">Аллаху Акбар (34)</option>
+                    <option value="custom">Свой счет (100)</option>
+                    <option value="infinity">Бесконечность</option>
+                </select>
+                <i class="ph ph-caret-down absolute right-6 top-[34px] text-emerald-400 pointer-events-none"></i>
+                <div id="dhikr-arabic" class="text-center font-arabic text-4xl text-emerald-300 drop-shadow-md py-2">سُبْحَانَ ٱللَّٰهِ</div>
+                <div id="dhikr-translation" class="text-center text-sm text-slate-300 mt-1 font-medium">Пречист Аллах</div>
+            </div>
+
+            <div class="relative flex items-center justify-center mb-10 group">
+                <svg class="w-64 h-64 transform -rotate-90 pointer-events-none drop-shadow-[0_0_15px_rgba(52,211,153,0.3)]" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="4"></circle>
+                    <circle id="tasbih-progress" cx="50" cy="50" r="45" fill="none" stroke="#34d399" stroke-width="4" stroke-dasharray="283" stroke-dashoffset="283" class="transition-all duration-300 ease-out stroke-round"></circle>
+                </svg>
+                <div id="tasbih-btn" class="absolute inset-0 m-auto w-52 h-52 rounded-full glass-card flex flex-col items-center justify-center tap-effect transition-all duration-150 cursor-pointer border-[3px] border-emerald-400/30 bg-slate-800/80 hover:bg-slate-800 active:scale-95 shadow-inner">
+                    <p class="text-[10px] text-emerald-200/70 mb-1 uppercase tracking-widest relative z-10 font-bold" id="tasbih-target-text">Цель: 33</p>
+                    <span id="tasbih-count" class="text-7xl font-bold font-mono text-white select-none relative z-10 drop-shadow-lg">0</span>
+                    <p id="tasbih-total-count" class="text-[10px] text-slate-400 mt-2 absolute bottom-6">Всего: 0</p>
+                </div>
+            </div>
+
+            <button onclick="openResetModal()" class="flex items-center gap-2 bg-slate-800/80 px-6 py-4 rounded-2xl text-emerald-300 hover:bg-slate-700 active:scale-95 transition-all border border-slate-600 shadow-lg">
+                <i class="ph ph-arrow-counter-clockwise text-2xl"></i><span class="font-medium">Сбросить счетчик</span>
+            </button>
+        </div>
+
+        <!-- === ДУА (СОЦСЕТЬ) === -->
+        <div id="tab-dua" class="tab-content flex-col pt-2 pb-6">
+            <div class="flex justify-between items-center mb-6 px-2">
+                <div>
+                    <h2 class="text-2xl font-bold text-emerald-100">Лента Дуа</h2>
+                    <p class="text-sm text-emerald-200/70 mt-1">Ежедневные молитвы</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="refreshDuasFeed()" class="w-10 h-10 rounded-full bg-slate-800/80 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-md active:scale-90 transition-transform">
+                        <i class="ph-bold ph-arrows-clockwise text-xl"></i>
+                    </button>
+                    <button onclick="openFavoritesModal('dua')" class="w-10 h-10 rounded-full bg-slate-800/80 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-md active:scale-90 transition-transform">
+                        <i class="ph-fill ph-star text-xl"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="duas-feed" class="flex flex-col gap-5 transition-opacity duration-200"></div>
+            <div id="dua-scroll-loader" class="text-center py-10 text-emerald-400 hidden">
+                <div class="relative w-12 h-12 mx-auto mb-3"><div class="absolute inset-0 border-4 border-emerald-500/20 rounded-full"></div><div class="absolute inset-0 border-4 border-emerald-400 rounded-full border-t-transparent animate-spin"></div></div>
+                <p class="text-[10px] text-emerald-200/60 uppercase tracking-widest font-bold">Подгружаем ленту...</p>
+            </div>
+            <div id="dua-end-message" class="text-center py-8 hidden">
+                <i class="ph-fill ph-check-circle text-emerald-500/50 text-4xl mb-2"></i><p class="text-xs text-emerald-200/50 uppercase tracking-widest font-bold">Вы просмотрели всё</p>
+            </div>
+        </div>
+
+        <!-- === ХАДИСЫ (СОЦСЕТЬ) === -->
+        <div id="tab-hadith" class="tab-content flex-col pt-2 pb-6">
+            <div class="flex justify-between items-center mb-6 px-2">
+                <div>
+                    <h2 class="text-2xl font-bold text-emerald-100">Лента Хадисов</h2>
+                    <p class="text-sm text-emerald-200/70 mt-1">Сахих аль-Бухари и Муслим</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="refreshHadithsFeed()" class="w-10 h-10 rounded-full bg-slate-800/80 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-md active:scale-90 transition-transform">
+                        <i class="ph-bold ph-arrows-clockwise text-xl"></i>
+                    </button>
+                    <button onclick="openFavoritesModal('hadith')" class="w-10 h-10 rounded-full bg-slate-800/80 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-md active:scale-90 transition-transform">
+                        <i class="ph-fill ph-star text-xl"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="hadiths-feed" class="flex flex-col gap-5 transition-opacity duration-200"></div>
+            <div id="hadith-scroll-loader" class="text-center py-10 text-emerald-400 hidden">
+                <div class="relative w-12 h-12 mx-auto mb-3"><div class="absolute inset-0 border-4 border-emerald-500/20 rounded-full"></div><div class="absolute inset-0 border-4 border-emerald-400 rounded-full border-t-transparent animate-spin"></div></div>
+                <p class="text-[10px] text-emerald-200/60 uppercase tracking-widest font-bold">Подгружаем хадисы...</p>
+            </div>
+        </div>
+
+        <!-- === ОБНОВЛЕННЫЙ КОРАН === -->
+        <div id="tab-quran" class="tab-content flex-col pt-2 pb-6">
+            <div class="flex justify-between items-center mb-6 px-2">
+                <div>
+                    <h2 class="text-2xl font-bold text-emerald-100">Священный Коран</h2>
+                    <p class="text-sm text-emerald-200/70 mt-1">114 Сур, Транскрипция</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="openFavoritesModal('ayah')" class="w-10 h-10 rounded-full bg-slate-800/80 border border-red-500/30 flex items-center justify-center text-red-400 shadow-md active:scale-90 transition-transform relative group">
+                        <i class="ph-fill ph-heart text-xl group-hover:scale-110 transition-transform"></i>
+                    </button>
+                    <button onclick="toggleSavedSurahsView()" id="btn-saved-surahs" class="w-10 h-10 rounded-full bg-slate-800/80 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-md active:scale-90 transition-transform">
+                        <i class="ph ph-bookmark-simple text-xl" id="icon-saved-surahs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-slate-800/80 rounded-xl p-2 border border-emerald-500/30 relative mb-6">
+                <label class="text-[10px] text-emerald-200/60 uppercase absolute -top-2 left-3 bg-slate-800 px-1">Чтецы аудио</label>
+                <select id="reciter-select" onchange="changeReciter()" class="w-full bg-transparent text-sm text-emerald-100 font-medium p-2 outline-none appearance-none cursor-pointer pl-3">
+                    <option value="https://server8.mp3quran.net/afs/">Мишари Рашид аль-Афаси</option>
+                    <option value="https://server14.mp3quran.net/islam/">Ислам Собхи</option>
+                    <option value="https://server11.mp3quran.net/sds/">Абдуррахман ас-Судайс</option>
+                    <option value="https://server12.mp3quran.net/maher/">Махир аль-Муайкли</option>
+                    <option value="https://server11.mp3quran.net/yasser/">Ясир ад-Даусари</option>
+                    <option value="https://server7.mp3quran.net/basit/">Абдул-Басит Абдус-Самад</option>
+                </select>
+                <i class="ph ph-caret-down absolute right-3 top-1/2 -translate-y-1/2 text-emerald-400 pointer-events-none"></i>
+            </div>
+
+            <div id="quran-loading" class="text-center py-10 text-emerald-400">
+                <i class="ph ph-spinner animate-spin text-4xl mb-2"></i>
+                <p class="text-xs uppercase tracking-widest font-bold">Связь с API...</p>
+            </div>
+
+            <div id="surahs-list" class="flex flex-col gap-3 hidden"></div>
+        </div>
+
+        <!-- === ЗАКЯТ === -->
+        <div id="tab-zakat" class="tab-content flex-col pt-2 pb-6">
+            <div class="text-center mb-6">
+                <h2 class="text-2xl font-bold text-emerald-100">Калькулятор Закята</h2>
+                <p class="text-sm text-emerald-200/70 mt-1">Расчет обязательной милостыни</p>
+            </div>
+            
+            <div class="glass-card rounded-3xl p-6 shadow-lg border-emerald-500/20 relative overflow-hidden">
+                <div class="absolute -right-4 -top-4 text-emerald-500/5 pointer-events-none"><i class="ph-fill ph-calculator text-8xl"></i></div>
+                <div class="relative z-10 flex flex-col gap-4">
+                    <div>
+                        <label class="text-xs font-bold text-emerald-200/80 uppercase tracking-wider mb-1 block">Размер Нисаба (₽)</label>
+                        <input type="number" id="zakat-nisab" value="500000" class="w-full bg-slate-900/60 border border-emerald-500/30 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition-colors font-mono text-lg shadow-inner">
+                    </div>
+                    <div class="h-px w-full bg-white/5 my-2"></div>
+                    <div>
+                        <label class="text-xs font-bold text-emerald-200/80 uppercase tracking-wider mb-1 block flex items-center gap-1"><i class="ph-fill ph-money"></i> Наличные</label>
+                        <input type="number" id="zakat-cash" placeholder="0" class="w-full bg-slate-900/60 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition-colors font-mono text-lg shadow-inner">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-emerald-200/80 uppercase tracking-wider mb-1 block flex items-center gap-1"><i class="ph-fill ph-coins"></i> Золото</label>
+                        <input type="number" id="zakat-gold" placeholder="0" class="w-full bg-slate-900/60 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition-colors font-mono text-lg shadow-inner">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-red-300/80 uppercase tracking-wider mb-1 block flex items-center gap-1"><i class="ph-fill ph-credit-card"></i> Долги (вычесть)</label>
+                        <input type="number" id="zakat-debt" placeholder="0" class="w-full bg-slate-900/60 border border-red-500/30 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-red-400 transition-colors font-mono text-lg shadow-inner">
+                    </div>
+                    <button onclick="calculateZakat()" class="mt-4 w-full bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 py-4 rounded-xl text-white font-bold text-lg active:scale-95 transition-all shadow-[0_0_20px_rgba(52,211,153,0.3)]">
+                        Рассчитать Закят
+                    </button>
+                </div>
+            </div>
+            <div id="zakat-result-box" class="hidden">
+                <p id="zakat-result-text" class="text-sm text-emerald-100"></p>
+                <p id="zakat-result-amount" class="text-3xl font-bold text-emerald-400 mt-2 font-mono"></p>
+            </div>
+        </div>
+        
+        <!-- Футер с подписью автора -->
+        <div class="mt-10 mb-8 text-center w-full pointer-events-none flex flex-col items-center">
+            <i class="ph-fill ph-shield-check text-emerald-500 text-3xl mb-2 opacity-80"></i>
+            <p class="text-emerald-100/60 text-[13px] tracking-[0.3em] uppercase font-bold">Amanat Studio</p>
+            <p class="text-emerald-400/70 text-[10px] tracking-wider mt-2 uppercase font-medium">Разработано Алибековым Маратом</p>
+        </div>
+    </main>
+
+    <!-- Навигация -->
+    <nav class="fixed bottom-0 left-0 w-full glass-card border-t-0 rounded-t-3xl z-40 bg-slate-900/95 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] pb-5 pt-3">
+        <div class="grid grid-cols-6 gap-1 px-3 max-w-md mx-auto">
+            <button onclick="switchTab('namaz')" id="nav-namaz" class="flex flex-col items-center gap-1 text-emerald-400 transition-colors py-1 active:scale-90 relative">
+                <div class="nav-indicator absolute -top-3 w-8 h-1 bg-emerald-400 rounded-b-full opacity-100 transition-opacity"></div>
+                <i class="ph-fill ph-mosque text-[26px]"></i><span class="text-[8px] font-bold uppercase tracking-wider">Намаз</span>
+            </button>
+            <button onclick="switchTab('dhikr')" id="nav-dhikr" class="flex flex-col items-center gap-1 text-slate-400 hover:text-emerald-300 transition-colors py-1 active:scale-90 relative">
+                <div class="nav-indicator absolute -top-3 w-8 h-1 bg-emerald-400 rounded-b-full opacity-0 transition-opacity"></div>
+                <i class="ph-fill ph-hand-tap text-[26px]"></i><span class="text-[8px] font-bold uppercase tracking-wider">Зикр</span>
+            </button>
+            <button onclick="switchTab('dua')" id="nav-dua" class="flex flex-col items-center gap-1 text-slate-400 hover:text-emerald-300 transition-colors py-1 active:scale-90 relative">
+                <div class="nav-indicator absolute -top-3 w-8 h-1 bg-emerald-400 rounded-b-full opacity-0 transition-opacity"></div>
+                <i class="ph-fill ph-hands-praying text-[26px]"></i><span class="text-[8px] font-bold uppercase tracking-wider">Дуа</span>
+            </button>
+            <button onclick="switchTab('hadith')" id="nav-hadith" class="flex flex-col items-center gap-1 text-slate-400 hover:text-emerald-300 transition-colors py-1 active:scale-90 relative">
+                <div class="nav-indicator absolute -top-3 w-8 h-1 bg-emerald-400 rounded-b-full opacity-0 transition-opacity"></div>
+                <i class="ph-fill ph-book-open text-[26px]"></i><span class="text-[8px] font-bold uppercase tracking-wider">Хадисы</span>
+            </button>
+            <button onclick="switchTab('quran')" id="nav-quran" class="flex flex-col items-center gap-1 text-slate-400 hover:text-emerald-300 transition-colors py-1 active:scale-90 relative">
+                <div class="nav-indicator absolute -top-3 w-8 h-1 bg-emerald-400 rounded-b-full opacity-0 transition-opacity"></div>
+                <i class="ph-fill ph-book-open-text text-[26px]"></i><span class="text-[8px] font-bold uppercase tracking-wider">Коран</span>
+            </button>
+            <button onclick="switchTab('zakat')" id="nav-zakat" class="flex flex-col items-center gap-1 text-slate-400 hover:text-emerald-300 transition-colors py-1 active:scale-90 relative">
+                <div class="nav-indicator absolute -top-3 w-8 h-1 bg-emerald-400 rounded-b-full opacity-0 transition-opacity"></div>
+                <i class="ph-fill ph-calculator text-[26px]"></i><span class="text-[8px] font-bold uppercase tracking-wider">Закят</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- === МОДАЛЬНОЕ ОКНО "ЧИТАЛКА КОРАНА" === -->
+    <div id="quran-reader-modal" class="fixed inset-0 bg-slate-900 z-[120] hidden overflow-y-auto transition-all duration-300 translate-x-full opacity-0" style="-webkit-overflow-scrolling: touch;">
+        
+        <!-- Reader Header -->
+        <div class="sticky top-0 z-[130] px-4 py-4 flex justify-between items-center border-b border-emerald-500/20 shadow-md bg-slate-900/90 backdrop-blur-md">
+            <button onclick="closeSurahReader()" class="w-10 h-10 flex items-center justify-center rounded-full bg-slate-800 border border-slate-600 text-emerald-400 active:scale-90 transition-transform shrink-0">
+                <i class="ph-bold ph-arrow-left text-xl"></i>
+            </button>
+            <div class="text-center flex-1 mx-2 overflow-hidden">
+                <h3 id="reader-surah-name" class="text-lg font-bold text-white leading-tight truncate">Сура</h3>
+                <p id="reader-surah-info" class="text-[10px] text-emerald-200/70 uppercase tracking-widest font-bold">0 аятов</p>
+            </div>
+            <button id="reader-play-btn" onclick="toggleReaderAudio()" class="w-10 h-10 flex items-center justify-center rounded-full bg-emerald-600 border border-emerald-400 text-white active:scale-90 transition-transform shadow-[0_0_10px_rgba(52,211,153,0.3)] shrink-0">
+                <i id="reader-play-icon" class="ph-fill ph-play text-xl"></i>
+            </button>
+        </div>
+        
+        <!-- Reader Content -->
+        <div id="reader-content" class="px-4 pt-6 pb-32 min-h-screen">
+            <div id="reader-loading" class="text-center py-20 text-emerald-400 hidden">
+                <i class="ph ph-spinner animate-spin text-4xl mb-4"></i>
+                <p class="text-sm font-bold tracking-widest uppercase">Загрузка аятов...</p>
+            </div>
+            <div id="reader-ayahs-container" class="max-w-md mx-auto"></div>
+        </div>
+    </div>
+
+    <!-- Модалка Городов -->
+    <div id="city-modal" class="fixed inset-0 bg-slate-900/90 z-[100] hidden flex-col justify-end pb-8 backdrop-blur-sm transition-opacity">
+        <div class="bg-slate-800 w-full max-w-md mx-auto rounded-t-3xl p-6 shadow-[0_-20px_50px_rgba(0,0,0,0.5)] border-t border-slate-600 animate-[fadeIn_0.3s_ease-out]">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-white">Выберите город</h3>
+                <button onclick="closeCityModal()" class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white"><i class="ph ph-x"></i></button>
+            </div>
+            <div class="flex flex-col gap-3 max-h-[60vh] overflow-y-auto pb-4" id="city-list"></div>
+        </div>
+    </div>
+
+    <!-- Модалка Избранного (Универсальная) -->
+    <div id="favorites-modal" class="fixed inset-0 bg-slate-900/90 z-[100] hidden flex-col justify-end pb-8 backdrop-blur-sm transition-opacity">
+        <div class="bg-slate-800 w-full max-w-md mx-auto rounded-t-3xl p-6 shadow-[0_-20px_50px_rgba(0,0,0,0.5)] border-t border-slate-600 animate-[fadeIn_0.3s_ease-out] flex flex-col max-h-[85vh]">
+            <div class="flex justify-between items-center mb-4 shrink-0">
+                <h3 id="favorites-modal-title" class="text-xl font-bold text-white flex items-center gap-2">Избранное</h3>
+                <button onclick="closeFavoritesModal()" class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white"><i class="ph ph-x"></i></button>
+            </div>
+            <div class="flex-1 overflow-y-auto pr-2 pb-4 flex flex-col gap-3" id="favorites-list"></div>
+        </div>
+    </div>
+
+    <!-- Модалка Сброса -->
+    <div id="reset-modal" class="fixed inset-0 bg-slate-900/80 z-[100] hidden items-center justify-center p-4 backdrop-blur-sm transition-opacity">
+        <div class="glass-card bg-slate-800 rounded-3xl p-6 w-full max-w-xs text-center border border-slate-600 shadow-2xl">
+            <div class="w-16 h-16 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center mx-auto mb-4"><i class="ph ph-warning text-3xl"></i></div>
+            <h3 class="text-xl font-bold mb-2 text-white">Сбросить счетчик?</h3>
+            <div class="flex gap-3 mt-6">
+                <button onclick="closeResetModal()" class="flex-1 py-3 rounded-xl bg-slate-700 text-white font-medium active:scale-95 transition-transform">Отмена</button>
+                <button onclick="confirmResetTasbih()" class="flex-1 py-3 rounded-xl bg-red-500 text-white font-medium active:scale-95 transition-transform">Сбросить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модалка Обновлений (Без версии) -->
+    <div id="changelog-modal" class="fixed inset-0 bg-slate-900/80 z-[110] hidden items-center justify-center p-4 backdrop-blur-sm transition-opacity">
+        <div class="glass-card bg-slate-800 rounded-3xl p-6 w-full max-w-sm border border-emerald-500/30 shadow-2xl animate-[fadeIn_0.3s_ease-out]">
+            <div class="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-rocket-launch text-3xl"></i>
+            </div>
+            <h3 class="text-2xl font-bold mb-1 text-center text-white">Что нового?</h3>
+            <p class="text-emerald-200/70 text-sm text-center mb-6">Список изменений в приложении</p>
+            
+            <ul class="space-y-4 mb-8 text-sm text-slate-200">
+                <li class="flex items-start gap-3">
+                    <i class="ph-bold ph-globe-hemisphere-east text-emerald-400 text-xl shrink-0 mt-0.5"></i>
+                    <div>
+                        <strong class="text-white block mb-1">Все часовые пояса России</strong>
+                        Мы добавили города от Калининграда до Камчатки. Время теперь рассчитывается точнее, по методам местных мечетей!
+                    </div>
+                </li>
+                <li class="flex items-start gap-3">
+                    <i class="ph-bold ph-shuffle text-emerald-400 text-xl shrink-0 mt-0.5"></i>
+                    <div>
+                        <strong class="text-white block mb-1">Умные Хадисы</strong>
+                        Теперь хадисы не повторяются. Приложение помнит, что вы уже читали, и генерирует уникальную ленту каждый раз.
+                    </div>
+                </li>
+                <li class="flex items-start gap-3">
+                    <i class="ph-bold ph-shield-check text-emerald-400 text-xl shrink-0 mt-0.5"></i>
+                    <div>
+                        <strong class="text-white block mb-1">Финальные штрихи</strong>
+                        Мы починили скролл в Коране, улучшили работу плеера и добавили подпись разработчика.
+                    </div>
+                </li>
+            </ul>
+            
+            <button onclick="closeChangelogModal()" class="w-full py-4 rounded-xl bg-emerald-600 text-white font-bold active:scale-95 transition-transform shadow-lg shadow-emerald-900/50">
+                Отлично, понятно!
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // === ПРОВЕРКА ОБНОВЛЕНИЙ ===
+        // Меняем уникальный ключ, чтобы один раз показать окно с изменениями
+        const UPDATE_KEY = 'update_june_final';
+        function checkUpdates() {
+            if (localStorage.getItem('maratAppUpdateState') !== UPDATE_KEY) {
+                openChangelogModal(false);
+                localStorage.setItem('maratAppUpdateState', UPDATE_KEY);
+            }
+        }
+        function openChangelogModal(manual = false) {
+            if(manual) playClick();
+            document.getElementById('changelog-modal').classList.remove('hidden'); 
+            document.getElementById('changelog-modal').classList.add('flex'); 
+        }
+        function closeChangelogModal() { 
+            playClick(); 
+            document.getElementById('changelog-modal').classList.add('hidden'); 
+            document.getElementById('changelog-modal').classList.remove('flex'); 
+        }
+
+        // === НАСТРОЙКИ ГОРОДОВ И АУДИО ===
+        // Добавлены все часовые пояса РФ
+        const CITIES = {
+            'kaliningrad': { name: 'Калининград', apiName: 'Kaliningrad', apiCountry: 'Russia' },
+            'moscow': { name: 'Москва', apiName: 'Moscow', apiCountry: 'Russia' },
+            'spb': { name: 'Санкт-Петербург', apiName: 'Saint Petersburg', apiCountry: 'Russia' },
+            'kazan': { name: 'Казань', apiName: 'Kazan', apiCountry: 'Russia' },
+            'grozny': { name: 'Грозный', apiName: 'Grozny', apiCountry: 'Russia' },
+            'makhachkala': { name: 'Махачкала', apiName: 'Makhachkala', apiCountry: 'Russia' },
+            'samara': { name: 'Самара', apiName: 'Samara', apiCountry: 'Russia' },
+            'yekaterinburg': { name: 'Екатеринбург', apiName: 'Yekaterinburg', apiCountry: 'Russia' },
+            'omsk': { name: 'Омск', apiName: 'Omsk', apiCountry: 'Russia' },
+            'krasnoyarsk': { name: 'Красноярск', apiName: 'Krasnoyarsk', apiCountry: 'Russia' },
+            'norilsk': { name: 'Норильск', apiName: 'Norilsk', apiCountry: 'Russia' },
+            'irkutsk': { name: 'Иркутск', apiName: 'Irkutsk', apiCountry: 'Russia' },
+            'yakutsk': { name: 'Якутск', apiName: 'Yakutsk', apiCountry: 'Russia' },
+            'vladivostok': { name: 'Владивосток', apiName: 'Vladivostok', apiCountry: 'Russia' },
+            'magadan': { name: 'Магадан', apiName: 'Magadan', apiCountry: 'Russia' },
+            'petropavlovsk': { name: 'Петропавловск-Камчатский', apiName: 'Petropavlovsk-Kamchatskiy', apiCountry: 'Russia' }
+        };
+        let currentCityKey = localStorage.getItem('maratCity') || 'norilsk';
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        function playSound(type = 'click') {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator(), gainNode = audioCtx.createGain();
+            osc.connect(gainNode); gainNode.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (type === 'click') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(600, now); osc.frequency.exponentialRampToValueAtTime(200, now + 0.05);
+                gainNode.gain.setValueAtTime(0.3, now); gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+                osc.start(now); osc.stop(now + 0.05);
+            } else if (type === 'tab') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(800, now); osc.frequency.exponentialRampToValueAtTime(400, now + 0.03);
+                gainNode.gain.setValueAtTime(0.1, now); gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.03);
+                osc.start(now); osc.stop(now + 0.03);
+            } else if (type === 'success') {
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(400, now); osc.frequency.setValueAtTime(600, now + 0.1); osc.frequency.setValueAtTime(800, now + 0.2);
+                gainNode.gain.setValueAtTime(0, now); gainNode.gain.linearRampToValueAtTime(0.2, now + 0.1); gainNode.gain.linearRampToValueAtTime(0, now + 0.3);
+                osc.start(now); osc.stop(now + 0.3);
+            } else if (type === 'chime') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(880, now); osc.frequency.exponentialRampToValueAtTime(440, now + 0.5);
+                gainNode.gain.setValueAtTime(0.3, now); gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                osc.start(now); osc.stop(now + 0.5);
+            }
+        }
+        function playClick() { playSound('click'); }
+
+        // Точные данные Норильска на Июнь из картинки
+        const norilskJuneData = { 
+            1: { Fajr: "3:00", Sunrise: "5:23", Dhuhr: "13:05", Asr: "17:12", Maghrib: "20:46", Isha: "22:16" }, 
+            2: { Fajr: "2:59", Sunrise: "5:23", Dhuhr: "13:05", Asr: "17:12", Maghrib: "20:47", Isha: "22:17" }, 
+            3: { Fajr: "2:57", Sunrise: "5:22", Dhuhr: "13:05", Asr: "17:13", Maghrib: "20:48", Isha: "22:18" }, 
+            4: { Fajr: "2:56", Sunrise: "5:22", Dhuhr: "13:05", Asr: "17:13", Maghrib: "20:48", Isha: "22:18" }, 
+            5: { Fajr: "2:55", Sunrise: "5:22", Dhuhr: "13:05", Asr: "17:13", Maghrib: "20:49", Isha: "22:19" }, 
+            6: { Fajr: "2:54", Sunrise: "5:21", Dhuhr: "13:06", Asr: "17:14", Maghrib: "20:50", Isha: "22:20" }, 
+            7: { Fajr: "2:53", Sunrise: "5:21", Dhuhr: "13:06", Asr: "17:14", Maghrib: "20:51", Isha: "22:21" }, 
+            8: { Fajr: "2:52", Sunrise: "5:20", Dhuhr: "13:06", Asr: "17:14", Maghrib: "20:51", Isha: "22:21" }, 
+            9: { Fajr: "2:51", Sunrise: "5:20", Dhuhr: "13:06", Asr: "17:15", Maghrib: "20:52", Isha: "22:22" }, 
+            10: { Fajr: "2:50", Sunrise: "5:20", Dhuhr: "13:06", Asr: "17:15", Maghrib: "20:52", Isha: "22:22" }, 
+            11: { Fajr: "2:49", Sunrise: "5:20", Dhuhr: "13:06", Asr: "17:15", Maghrib: "20:53", Isha: "22:23" }, 
+            12: { Fajr: "2:49", Sunrise: "5:20", Dhuhr: "13:07", Asr: "17:15", Maghrib: "20:54", Isha: "22:24" }, 
+            13: { Fajr: "2:48", Sunrise: "5:19", Dhuhr: "13:07", Asr: "17:16", Maghrib: "20:54", Isha: "22:24" }, 
+            14: { Fajr: "2:48", Sunrise: "5:19", Dhuhr: "13:07", Asr: "17:16", Maghrib: "20:55", Isha: "22:25" }, 
+            15: { Fajr: "2:48", Sunrise: "5:19", Dhuhr: "13:07", Asr: "17:16", Maghrib: "20:55", Isha: "22:25" }, 
+            16: { Fajr: "2:48", Sunrise: "5:19", Dhuhr: "13:07", Asr: "17:17", Maghrib: "20:55", Isha: "22:25" }, 
+            17: { Fajr: "2:48", Sunrise: "5:19", Dhuhr: "13:08", Asr: "17:17", Maghrib: "20:56", Isha: "22:26" }, 
+            18: { Fajr: "2:48", Sunrise: "5:19", Dhuhr: "13:08", Asr: "17:17", Maghrib: "20:56", Isha: "22:26" }, 
+            19: { Fajr: "2:49", Sunrise: "5:20", Dhuhr: "13:08", Asr: "17:17", Maghrib: "20:56", Isha: "22:26" }, 
+            20: { Fajr: "2:49", Sunrise: "5:20", Dhuhr: "13:08", Asr: "17:18", Maghrib: "20:57", Isha: "22:27" }, 
+            21: { Fajr: "2:49", Sunrise: "5:20", Dhuhr: "13:08", Asr: "17:18", Maghrib: "20:57", Isha: "22:27" }, 
+            22: { Fajr: "2:49", Sunrise: "5:20", Dhuhr: "13:08", Asr: "17:18", Maghrib: "20:57", Isha: "22:27" }, 
+            23: { Fajr: "2:49", Sunrise: "5:20", Dhuhr: "13:08", Asr: "17:18", Maghrib: "20:57", Isha: "22:27" }, 
+            24: { Fajr: "2:50", Sunrise: "5:21", Dhuhr: "13:09", Asr: "17:18", Maghrib: "20:57", Isha: "22:27" }, 
+            25: { Fajr: "2:50", Sunrise: "5:21", Dhuhr: "13:09", Asr: "17:19", Maghrib: "20:58", Isha: "22:28" }, 
+            26: { Fajr: "2:50", Sunrise: "5:21", Dhuhr: "13:10", Asr: "17:19", Maghrib: "20:58", Isha: "22:28" }, 
+            27: { Fajr: "2:51", Sunrise: "5:22", Dhuhr: "13:10", Asr: "17:19", Maghrib: "20:58", Isha: "22:28" }, 
+            28: { Fajr: "2:51", Sunrise: "5:22", Dhuhr: "13:10", Asr: "17:19", Maghrib: "20:58", Isha: "22:28" }, 
+            29: { Fajr: "2:51", Sunrise: "5:23", Dhuhr: "13:10", Asr: "17:19", Maghrib: "20:57", Isha: "22:27" }, 
+            30: { Fajr: "2:52", Sunrise: "5:23", Dhuhr: "13:10", Asr: "17:19", Maghrib: "20:57", Isha: "22:27" }
+        };
+
+        const prayerTranslations = { 'Fajr': { name: 'Фаджр', icon: 'ph-sun-dim' }, 'Sunrise': { name: 'Восход', icon: 'ph-sun-horizon' }, 'Dhuhr': { name: 'Зухр', icon: 'ph-sun' }, 'Asr': { name: 'Аср', icon: 'ph-cloud-sun' }, 'Maghrib': { name: 'Магриб', icon: 'ph-cloud-moon' }, 'Isha': { name: 'Иша', icon: 'ph-moon-stars' } };
+        let timings = {}; let nextPrayerKey = null;
+        let todayDateStr = new Date().toLocaleDateString('ru-RU');
+        let dailyTracker = JSON.parse(localStorage.getItem('maratTracker_' + todayDateStr)) || {};
+        let currentStreak = parseInt(localStorage.getItem('maratStreak')) || 0;
+        let lastCompletedDate = localStorage.getItem('maratLastCompletedDate') || '';
+
+        const namazAyahs = [{ text: "Воистину, намаз предписан верующим в определенное время.", source: "Сура Ан-Ниса, 103" }, { text: "Обратитесь за помощью к терпению и намазу. Воистину, он является тяжким бременем для всех, кроме смиренных.", source: "Сура Аль-Бакара, 45" }];
+        let currentAyahIdx = 0;
+        function initNamazAyahs() {
+            currentAyahIdx = Math.floor(Math.random() * namazAyahs.length);
+            document.getElementById('namaz-ayah-text').innerText = `«${namazAyahs[currentAyahIdx].text}»`;
+            document.getElementById('namaz-ayah-source').innerText = namazAyahs[currentAyahIdx].source;
+        }
+        function changeNamazAyah() {
+            playClick();
+            document.getElementById('namaz-ayah-text').style.opacity = 0; document.getElementById('namaz-ayah-source').style.opacity = 0;
+            setTimeout(() => {
+                currentAyahIdx = (currentAyahIdx + 1) % namazAyahs.length;
+                document.getElementById('namaz-ayah-text').innerText = `«${namazAyahs[currentAyahIdx].text}»`;
+                document.getElementById('namaz-ayah-source').innerText = namazAyahs[currentAyahIdx].source;
+                document.getElementById('namaz-ayah-text').style.opacity = 1; document.getElementById('namaz-ayah-source').style.opacity = 1;
+            }, 300);
+        }
+
+        let currentReciterUrl = "https://server8.mp3quran.net/afs/";
+        let currentAudio = null;
+        let currentPlayingId = null;
+
+        function init() {
+            checkUpdates(); updateClock(); setInterval(updateClock, 1000);
+            document.getElementById('current-city-name').innerText = CITIES[currentCityKey].name;
+            renderCityList(); fetchDataForCity(); setInterval(updateCountdown, 1000);
+            initTasbih(); loadMoreDuas(); loadMoreHadiths(); fetchQuranList(); checkNewDayTracker(); initNamazAyahs();
+            document.getElementById('streak-count').innerText = currentStreak;
+        }
+
+        function shootConfetti() {
+            const colors = ['#34d399', '#10b981', '#059669', '#fbbf24', '#ffffff'];
+            for(let i=0; i<40; i++) {
+                let conf = document.createElement('div');
+                conf.className = 'fixed w-2 h-2 rounded-sm z-[200] pointer-events-none';
+                conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                conf.style.left = '50%'; conf.style.top = '50%';
+                document.body.appendChild(conf);
+                const angle = Math.random() * Math.PI * 2, velocity = 50 + Math.random() * 100;
+                const tx = Math.cos(angle) * velocity + (Math.random() * 50 - 25), ty = Math.sin(angle) * velocity - 100 - Math.random() * 150; 
+                conf.animate([
+                    { transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: 1 },
+                    { transform: `translate(${tx}px, ${ty}px) scale(0) rotate(${Math.random()*360}deg)`, opacity: 0 }
+                ], { duration: 1000 + Math.random()*500, easing: 'cubic-bezier(0, .9, .57, 1)' }).onfinish = () => conf.remove();
+            }
+        }
+        function shuffleArray(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex !== 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex); currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+        function copyText(text) {
+            playSound('success');
+            navigator.clipboard.writeText(text).then(() => alert("Скопировано!")).catch(() => {
+                const dummy = document.createElement("textarea"); document.body.appendChild(dummy);
+                dummy.value = text; dummy.select(); document.execCommand("copy"); document.body.removeChild(dummy); alert("Скопировано!");
+            });
+        }
+
+        function checkNewDayTracker() {
+            const currentStr = new Date().toLocaleDateString('ru-RU');
+            if(currentStr !== todayDateStr) {
+                const yesterday = new Date(Date.now() - 86400000).toLocaleDateString('ru-RU');
+                if (lastCompletedDate !== yesterday && lastCompletedDate !== currentStr) { currentStreak = 0; localStorage.setItem('maratStreak', 0); document.getElementById('streak-count').innerText = currentStreak; }
+                todayDateStr = currentStr; dailyTracker = {}; localStorage.setItem('maratTracker_' + todayDateStr, JSON.stringify(dailyTracker)); updateTrackerUI();
+            }
+        }
+        function togglePrayerStatus(key) {
+            playClick(); if (key === 'Sunrise') return;
+            dailyTracker[key] = !dailyTracker[key]; localStorage.setItem('maratTracker_' + todayDateStr, JSON.stringify(dailyTracker)); updateTrackerUI(); renderPrayersList();
+        }
+        function updateTrackerUI() {
+            let completedCount = 0; ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].forEach(k => { if(dailyTracker[k]) completedCount++; });
+            document.getElementById('tracker-progress-text').innerText = `${completedCount}/5`;
+            document.getElementById('tracker-progress-bar').style.width = `${(completedCount / 5) * 100}%`;
+            if (completedCount === 5) {
+                if (lastCompletedDate !== todayDateStr) { currentStreak++; localStorage.setItem('maratStreak', currentStreak); localStorage.setItem('maratLastCompletedDate', todayDateStr); lastCompletedDate = todayDateStr; document.getElementById('streak-count').innerText = currentStreak; playSound('chime'); shootConfetti(); if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 200]); }
+            } else {
+                if (lastCompletedDate === todayDateStr) { currentStreak = Math.max(0, currentStreak - 1); localStorage.setItem('maratStreak', currentStreak); localStorage.setItem('maratLastCompletedDate', ''); lastCompletedDate = ''; document.getElementById('streak-count').innerText = currentStreak; }
+            }
+        }
+        function renderCityList() {
+            const list = document.getElementById('city-list'); list.innerHTML = '';
+            for (const [key, city] of Object.entries(CITIES)) {
+                const isActive = key === currentCityKey;
+                list.innerHTML += `<button onclick="changeCity('${key}')" class="w-full flex justify-between items-center p-4 rounded-2xl ${isActive ? 'bg-emerald-600/30 border border-emerald-500/50 text-white' : 'bg-slate-700/50 text-slate-300 hover:bg-slate-700'} transition-all active:scale-95"><span class="font-medium text-lg">${city.name}</span>${isActive ? '<i class="ph-fill ph-check-circle text-2xl text-emerald-400"></i>' : ''}</button>`;
+            }
+        }
+        function openCityModal() { playClick(); document.getElementById('city-modal').classList.remove('hidden'); document.getElementById('city-modal').classList.add('flex'); }
+        function closeCityModal() { document.getElementById('city-modal').classList.add('hidden'); document.getElementById('city-modal').classList.remove('flex'); }
+        async function changeCity(key) { playClick(); currentCityKey = key; localStorage.setItem('maratCity', key); document.getElementById('current-city-name').innerText = CITIES[key].name; renderCityList(); closeCityModal(); await fetchDataForCity(); }
+        
+        async function fetchDataForCity() {
+            const now = new Date(); document.getElementById('current-date').innerText = now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+            
+            // Если Норильск и месяц Июнь (в JS getMonth() 5 = Июнь)
+            if (currentCityKey === 'norilsk' && now.getMonth() === 5) { 
+                let day = now.getDate(); 
+                if (day < 1 || day > 30) day = 1; 
+                timings = norilskJuneData[day] || norilskJuneData[1]; 
+                renderPrayersList(); updateCountdown(); 
+                return; 
+            }
+
+            document.getElementById('loading-indicator').classList.remove('hidden'); document.getElementById('prayers-list').innerHTML = '';
+            try {
+                const cityInfo = CITIES[currentCityKey];
+                // Метод 14 - Духовное управление мусульман РФ
+                const res = await fetch(`https://api.aladhan.com/v1/timingsByCity?city=${cityInfo.apiName}&country=${cityInfo.apiCountry}&method=14`);
+                const data = await res.json();
+                if (data.code === 200) timings = data.data.timings;
+            } catch (e) {}
+            document.getElementById('loading-indicator').classList.add('hidden'); renderPrayersList(); updateCountdown();
+        }
+        
+        function updateClock() { document.getElementById('current-time').innerText = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); }
+        function renderPrayersList() {
+            const list = document.getElementById('prayers-list'); list.innerHTML = '';
+            if(!timings || Object.keys(timings).length === 0) return;
+            for (const [key, time] of Object.entries(timings)) {
+                if (!prayerTranslations[key]) continue;
+                const isSunrise = key === 'Sunrise', isCompleted = dailyTracker[key] === true;
+                let btn = isSunrise ? `<div class="w-8 h-8 mr-3"></div>` : `<button onclick="togglePrayerStatus('${key}')" id="tracker-btn-${key}" class="tracker-btn w-8 h-8 rounded-full border-2 ${isCompleted ? 'completed border-transparent' : 'border-emerald-500/50'} flex items-center justify-center hover:bg-emerald-500/20 active:scale-90 transition-all mr-3"><i class="ph-bold ph-check text-sm"></i></button>`;
+                list.insertAdjacentHTML('beforeend', `<div id="prayer-card-${key}" class="glass-card rounded-2xl p-4 flex justify-between items-center transition-all duration-300 ${isSunrise ? 'opacity-60' : ''}"><div class="flex items-center">${btn}<div class="w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 mr-3"><i class="ph ${prayerTranslations[key].icon} text-2xl"></i></div><span class="text-lg font-medium">${prayerTranslations[key].name}</span></div><span class="text-xl font-bold font-mono text-emerald-50">${time}</span></div>`);
+            }
+        }
+        function updateCountdown() {
+            if (!timings || Object.keys(timings).length === 0) return;
+            const now = new Date(); let nextTime = null, currentNextKey = null;
+            for (const [key, timeStr] of Object.entries(timings)) {
+                if (key === 'Sunrise' || !prayerTranslations[key]) continue;
+                const [h, m] = timeStr.split(':').map(Number); const pDate = new Date(); pDate.setHours(h, m, 0, 0);
+                if (pDate > now) { nextTime = pDate; currentNextKey = key; break; }
+            }
+            if (!nextTime) { currentNextKey = 'Fajr'; const [h, m] = timings['Fajr'].split(':').map(Number); nextTime = new Date(); nextTime.setDate(nextTime.getDate() + 1); nextTime.setHours(h, m, 0, 0); }
+            if (nextPrayerKey !== currentNextKey) {
+                if (nextPrayerKey) document.getElementById(`prayer-card-${nextPrayerKey}`)?.classList.remove('active-prayer');
+                nextPrayerKey = currentNextKey;
+                document.getElementById(`prayer-card-${nextPrayerKey}`)?.classList.add('active-prayer');
+                document.getElementById('next-prayer-name').innerText = prayerTranslations[nextPrayerKey].name; document.getElementById('next-prayer-time').innerText = timings[nextPrayerKey];
+            }
+            const diff = nextTime - now, f = t => String(t).padStart(2, '0');
+            document.getElementById('countdown').innerText = `${f(Math.floor((diff % 86400000)/3600000))}:${f(Math.floor((diff % 3600000)/60000))}:${f(Math.floor((diff % 60000)/1000))}`;
+        }
+
+        // --- Умный Тасбих ---
+        let tasbihCounter = 0, currentDhikrSessionCount = 0, currentTarget = 33;
+        function changeDhikrPhrase() {
+            playClick(); const val = document.getElementById('dhikr-phrase').value;
+            const phrases = { 'subhanallah': {ar:'سُبْحَانَ ٱللَّٰهِ',ru:'Пречист Аллах',t:33}, 'alhamdulillah': {ar:'ٱلْحَمْدُ لِلَّٰهِ',ru:'Хвала Аллаху',t:33}, 'allahuakbar': {ar:'ٱللَّٰهُ أَكْبَرُ',ru:'Аллах Велик',t:34}, 'custom': {ar:'ذِكْر',ru:'Свободный зикр',t:100}, 'infinity': {ar:'ذِكْر',ru:'Без ограничений',t:0} };
+            document.getElementById('dhikr-arabic').innerText = phrases[val].ar; document.getElementById('dhikr-translation').innerText = phrases[val].ru;
+            currentTarget = phrases[val].t; document.getElementById('tasbih-target-text').innerText = currentTarget > 0 ? `Цель: ${currentTarget}` : 'Счет';
+            currentDhikrSessionCount = 0; updateTasbihUI();
+        }
+        function updateTasbihUI() {
+            document.getElementById('tasbih-count').innerText = currentDhikrSessionCount; document.getElementById('tasbih-total-count').innerText = `Всего: ${tasbihCounter}`;
+            const circle = document.getElementById('tasbih-progress');
+            if (currentTarget === 0) { circle.style.strokeDashoffset = 0; circle.style.stroke = "rgba(52, 211, 153, 0.2)"; }
+            else { circle.style.strokeDashoffset = 283 - (283 * (currentDhikrSessionCount / currentTarget)) / 100; circle.style.stroke = "#34d399"; }
+        }
+        function initTasbih() {
+            tasbihCounter = parseInt(localStorage.getItem('maratTasbihCount') || '0', 10); updateTasbihUI();
+            document.getElementById('tasbih-btn').addEventListener('click', function(e) {
+                playClick(); tasbihCounter++; currentDhikrSessionCount++; localStorage.setItem('maratTasbihCount', tasbihCounter);
+                if (navigator.vibrate) navigator.vibrate(20);
+                if(currentTarget > 0 && currentDhikrSessionCount === currentTarget) { if (navigator.vibrate) navigator.vibrate([100, 50, 100]); playSound('success'); shootConfetti(); }
+                if(currentTarget > 0 && currentDhikrSessionCount > currentTarget) currentDhikrSessionCount = 1;
+                updateTasbihUI();
+                const rip = document.createElement('div'), d = Math.max(this.clientWidth, this.clientHeight);
+                rip.style.width = rip.style.height = `${d}px`; rip.style.left = `${e.clientX - this.getBoundingClientRect().left - d/2}px`; rip.style.top = `${e.clientY - this.getBoundingClientRect().top - d/2}px`;
+                rip.classList.add('ripple'); this.appendChild(rip); setTimeout(() => rip.remove(), 600);
+            });
+        }
+        function openResetModal() { playClick(); document.getElementById('reset-modal').classList.remove('hidden'); document.getElementById('reset-modal').classList.add('flex'); }
+        function closeResetModal() { playClick(); document.getElementById('reset-modal').classList.add('hidden'); document.getElementById('reset-modal').classList.remove('flex'); }
+        function confirmResetTasbih() { playClick(); tasbihCounter = 0; currentDhikrSessionCount = 0; localStorage.setItem('maratTasbihCount', 0); updateTasbihUI(); closeResetModal(); }
+
+        // --- Ленты (Дуа) ---
+        let displayedDuasCount = 0, isFetchingDuas = false, cachedDuasList = [];
+        function refreshDuasFeed() { playSound('click'); document.getElementById('duas-feed').style.opacity = 0; setTimeout(() => { document.getElementById('duas-feed').innerHTML = ''; document.getElementById('duas-feed').style.opacity = 1; document.getElementById('dua-end-message').classList.add('hidden'); if(cachedDuasList.length > 0) shuffleArray(cachedDuasList); displayedDuasCount = 0; loadMoreDuas(); }, 200); }
+        async function loadMoreDuas() {
+            if (isFetchingDuas) return;
+            if (cachedDuasList.length > 0 && displayedDuasCount >= cachedDuasList.length) { document.getElementById('dua-scroll-loader').classList.add('hidden'); document.getElementById('dua-end-message').classList.remove('hidden'); return; }
+            isFetchingDuas = true; document.getElementById('dua-scroll-loader').classList.remove('hidden');
+            if (cachedDuasList.length === 0) {
+                try {
+                    const resAr = await fetch('https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-bukhari/sections/80.json'), dataAr = await resAr.json();
+                    const resRu = await fetch('https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/rus-bukhari/sections/80.json'), dataRu = await resRu.json();
+                    const loaded = [];
+                    dataRu.hadiths.forEach(ruH => {
+                        const arH = dataAr.hadiths.find(h => h.hadithnumber === ruH.hadithnumber);
+                        if (ruH.text && ruH.text.length > 40) loaded.push({ title: `Мольба №${ruH.hadithnumber}`, arabic: arH ? arH.text : '', translat: ruH.text, source: `Сахих аль-Бухари` });
+                    });
+                    cachedDuasList = shuffleArray(loaded);
+                } catch(e) { cachedDuasList = shuffleArray([{ title: "При пробуждении", arabic: "الْحَمْدُ للهِ...", translat: "Хвала Аллаху...", source: "Крепость мусульманина" }]); }
+            }
+            await new Promise(r => setTimeout(r, 600));
+            const newDuas = cachedDuasList.slice(displayedDuasCount, displayedDuasCount + 3);
+            newDuas.forEach((dua, idx) => {
+                const globalIdx = displayedDuasCount + idx, isFav = favoriteDuas.some(d => d.translat === dua.translat);
+                document.getElementById('duas-feed').insertAdjacentHTML('beforeend', `
+                    <div class="glass-card bg-slate-800/40 rounded-3xl p-5 shadow-lg border border-emerald-500/20 relative animate-[fadeIn_0.5s_ease-out]">
+                        <div class="flex items-center gap-3 mb-4 border-b border-emerald-500/10 pb-3">
+                            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-white shadow-md"><i class="ph-fill ph-hands-praying text-xl"></i></div>
+                            <div><h4 class="text-sm font-bold text-white leading-tight">${dua.title}</h4><p class="text-[10px] text-emerald-400/80 font-bold uppercase tracking-wider mt-0.5">${dua.source}</p></div>
+                        </div>
+                        <div class="mb-5">${dua.arabic ? `<p class="text-right font-arabic text-3xl text-white mb-5 leading-loose drop-shadow-md">${dua.arabic}</p>` : ''}<p class="text-sm text-white/90 leading-relaxed font-medium">${dua.translat}</p></div>
+                        <div class="flex items-center justify-between border-t border-emerald-500/10 pt-3">
+                            <button onclick="toggleFavoriteDua(this, ${globalIdx})" class="flex items-center gap-2 ${isFav ? 'text-red-400' : 'text-slate-400'} hover:text-red-400 transition-colors active:scale-90 group"><i class="ph ${isFav ? 'ph-fill liked-heart' : ''} ph-heart text-2xl"></i><span class="text-xs font-bold uppercase">Нравится</span></button>
+                            <button onclick="copyText('${dua.translat.replace(/'/g, "\\'")}')" class="w-10 h-10 rounded-full bg-slate-700/50 hover:bg-emerald-600 flex justify-center items-center text-slate-300 transition-all active:scale-90"><i class="ph-bold ph-copy text-lg"></i></button>
+                        </div>
+                    </div>`);
+            });
+            displayedDuasCount += newDuas.length; document.getElementById('dua-scroll-loader').classList.add('hidden'); isFetchingDuas = false;
+        }
+
+        // --- УМНАЯ ЛЕНТА ХАДИСОВ (БЕЗ ПОВТОРОВ) ---
+        let displayedHadithsCount = 0, isFetchingHadiths = false, cachedHadithsList = [];
+        let hadithSectionsQueue = JSON.parse(localStorage.getItem('maratHadithQueue')) || [];
+
+        function generateHadithQueue() {
+            let queue = [];
+            // Бухари 97 глав, Муслим 56 глав
+            for (let i = 1; i <= 97; i++) queue.push(`rus-bukhari-${i}`);
+            for (let i = 1; i <= 56; i++) queue.push(`rus-muslim-${i}`);
+            return shuffleArray(queue);
+        }
+
+        function refreshHadithsFeed() { 
+            playSound('click'); 
+            document.getElementById('hadiths-feed').style.opacity = 0; 
+            setTimeout(() => { 
+                document.getElementById('hadiths-feed').innerHTML = ''; 
+                document.getElementById('hadiths-feed').style.opacity = 1; 
+                // Не очищаем кэш хадисов, просто берем новые из очереди
+                loadMoreHadiths(); 
+            }, 200); 
+        }
+
+        async function fetchExternalHadithsChunk() {
+            if (hadithSectionsQueue.length === 0) {
+                // Если все главы прочитаны, генерируем заново
+                hadithSectionsQueue = generateHadithQueue();
+            }
+
+            const sectionKey = hadithSectionsQueue.pop(); // Берем раздел из очереди
+            localStorage.setItem('maratHadithQueue', JSON.stringify(hadithSectionsQueue));
+
+            const parts = sectionKey.split('-');
+            const section = parts.pop();
+            const collection = parts.join('-');
+
+            try {
+                const res = await fetch(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${collection}/sections/${section}.json?t=${Date.now()}`);
+                const data = await res.json();
+                
+                const sourceName = collection === 'rus-bukhari' ? 'Сахих аль-Бухари' : 'Сахих Муслим';
+                
+                let valid = data.hadiths
+                    .filter(h => h.text && h.text.trim().length > 30)
+                    .map(h => ({ 
+                        text: h.text.trim(), 
+                        source: `${sourceName}, хадис ${h.hadithnumber}` 
+                    }));
+                    
+                return valid.length > 0 ? shuffleArray(valid) : shuffleArray([{text:"Дела оцениваются по намерениям...", source:"Бухари 1"}]);
+            } catch(e) { 
+                console.error(e);
+                return shuffleArray([{text:"Дела оцениваются по намерениям...", source:"Бухари 1"}]); 
+            }
+        }
+
+        async function loadMoreHadiths() {
+            if (isFetchingHadiths) return; 
+            isFetchingHadiths = true; 
+            document.getElementById('hadith-scroll-loader').classList.remove('hidden');
+            
+            if (cachedHadithsList.length - displayedHadithsCount < 4) { 
+                const newChunk = await fetchExternalHadithsChunk(); 
+                cachedHadithsList.push(...newChunk); 
+            }
+            
+            const items = cachedHadithsList.slice(displayedHadithsCount, displayedHadithsCount + 4);
+            items.forEach((h, idx) => {
+                const globalIdx = displayedHadithsCount + idx, isFav = favoriteHadiths.some(fav => fav.text === h.text);
+                document.getElementById('hadiths-feed').insertAdjacentHTML('beforeend', `
+                    <div class="glass-card bg-slate-800/40 rounded-3xl p-5 shadow-lg border border-emerald-500/20 relative animate-[fadeIn_0.5s_ease-out]">
+                        <div class="flex items-center gap-3 mb-4 border-b border-emerald-500/10 pb-3">
+                            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-800 flex items-center justify-center text-white shadow-md shrink-0"><i class="ph-fill ph-book-open text-xl"></i></div>
+                            <div><p class="text-[10px] text-emerald-400/80 font-bold uppercase tracking-wider mb-0.5">Достоверный хадис</p><h4 class="text-xs font-medium text-slate-300 leading-tight">${h.source}</h4></div>
+                        </div>
+                        <div class="mb-5"><p class="text-[15px] text-white/90 italic leading-relaxed font-medium">«${h.text}»</p></div>
+                        <div class="flex items-center justify-between border-t border-emerald-500/10 pt-3">
+                            <button onclick="toggleFavoriteHadith(this, ${globalIdx})" class="flex items-center gap-2 ${isFav ? 'text-red-400' : 'text-slate-400'} hover:text-red-400 transition-colors active:scale-90 group"><i class="ph ${isFav ? 'ph-fill liked-heart' : ''} ph-heart text-2xl"></i><span class="text-xs font-bold uppercase">Нравится</span></button>
+                            <button onclick="copyText('${h.text.replace(/'/g, "\\'")}')" class="w-10 h-10 rounded-full bg-slate-700/50 hover:bg-emerald-600 flex justify-center items-center text-slate-300 transition-all active:scale-90"><i class="ph-bold ph-copy text-lg"></i></button>
+                        </div>
+                    </div>`);
+            });
+            displayedHadithsCount += items.length; document.getElementById('hadith-scroll-loader').classList.add('hidden'); isFetchingHadiths = false;
+        }
+
+        window.addEventListener('scroll', () => {
+            if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 300) {
+                if (document.getElementById('tab-dua').classList.contains('active')) loadMoreDuas();
+                else if (document.getElementById('tab-hadith').classList.contains('active')) loadMoreHadiths();
+            }
+        });
+
+        // === КОРАН: ЧИТАЛКА И СОХРАНЕНИЕ ===
+        let allSurahs = [];
+        let savedSurahs = JSON.parse(localStorage.getItem('maratSavedSurahs')) || [];
+        let savedAyahs = JSON.parse(localStorage.getItem('maratSavedAyahs')) || [];
+        let showingSavedSurahs = false;
+        let loadedSurahsData = {}; // Кэш данных
+        let currentReaderSurahId = null;
+
+        async function fetchQuranList() {
+            try {
+                const res = await fetch('https://api.alquran.cloud/v1/surah'); const data = await res.json();
+                if (data.code === 200) {
+                    allSurahs = data.data;
+                    document.getElementById('quran-loading').classList.add('hidden'); document.getElementById('surahs-list').classList.remove('hidden');
+                    renderQuranList();
+                }
+            } catch(e) { document.getElementById('quran-loading').innerHTML = '<p class="text-red-400">Ошибка загрузки. Проверьте интернет.</p>'; }
+        }
+
+        function renderQuranList() {
+            const list = document.getElementById('surahs-list'); list.innerHTML = '';
+            const toRender = showingSavedSurahs ? allSurahs.filter(s => savedSurahs.includes(s.number)) : allSurahs;
+            if (toRender.length === 0 && showingSavedSurahs) { list.innerHTML = '<div class="text-center text-slate-400 py-10 mt-10"><i class="ph ph-bookmark-simple text-5xl mb-3 opacity-50"></i><p class="text-sm">Нет сохраненных сур.</p></div>'; return; }
+
+            toRender.forEach(s => {
+                const isSaved = savedSurahs.includes(s.number);
+                list.innerHTML += `
+                <div class="glass-card rounded-2xl p-4 flex justify-between items-center mb-3 cursor-pointer active:scale-[0.98] transition-all border border-emerald-500/10 hover:border-emerald-500/30" onclick="openSurahReader(${s.number}, '${s.englishName.replace(/'/g, "\\'")}', ${s.numberOfAyahs})">
+                    <div class="flex items-center gap-4">
+                        <div class="relative flex items-center justify-center w-12 h-12">
+                            <i class="ph ph-star-four text-[45px] text-emerald-900/50 absolute"></i>
+                            <span class="text-emerald-400 font-bold text-xs relative z-10">${s.number}</span>
+                        </div>
+                        <div>
+                            <h4 class="text-lg font-bold text-white leading-tight">${s.englishName}</h4>
+                            <p class="text-xs text-emerald-200/60 uppercase tracking-widest mt-1">${s.englishNameTranslation} • ${s.numberOfAyahs} аятов</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button onclick="event.stopPropagation(); toggleSaveSurah(${s.number})" class="w-10 h-10 flex items-center justify-center active:scale-90 transition-transform">
+                            <i id="save-icon-${s.number}" class="${isSaved ? 'ph-fill ph-bookmark-simple text-amber-400' : 'ph ph-bookmark-simple text-slate-500'} text-2xl"></i>
+                        </button>
+                    </div>
+                </div>`;
+            });
+        }
+
+        function toggleSaveSurah(id) {
+            playClick(); const idx = savedSurahs.indexOf(id), icon = document.getElementById(`save-icon-${id}`);
+            if (idx > -1) { savedSurahs.splice(idx, 1); if(icon) icon.className = "ph ph-bookmark-simple text-slate-500 text-2xl"; } 
+            else { savedSurahs.push(id); if(icon) icon.className = "ph-fill ph-bookmark-simple text-amber-400 text-2xl"; if(navigator.vibrate) navigator.vibrate(20); }
+            localStorage.setItem('maratSavedSurahs', JSON.stringify(savedSurahs));
+            if (showingSavedSurahs) renderQuranList();
+        }
+
+        function toggleSavedSurahsView() {
+            playClick(); showingSavedSurahs = !showingSavedSurahs;
+            const icon = document.getElementById('icon-saved-surahs'), btn = document.getElementById('btn-saved-surahs');
+            if (showingSavedSurahs) { icon.classList.replace('ph', 'ph-fill'); btn.classList.add('bg-amber-900/30'); } 
+            else { icon.classList.replace('ph-fill', 'ph'); btn.classList.remove('bg-amber-900/30'); }
+            renderQuranList();
+        }
+
+        // Логика Читалки
+        async function openSurahReader(id, name, totalAyahs) {
+            playClick();
+            currentReaderSurahId = id;
+            document.getElementById('reader-surah-name').innerText = name;
+            document.getElementById('reader-surah-info').innerText = `${totalAyahs} аятов`;
+            
+            const modal = document.getElementById('quran-reader-modal');
+            modal.classList.remove('hidden');
+            modal.classList.remove('flex-col'); 
+            
+            setTimeout(() => { modal.classList.add('reader-slide-in'); }, 10);
+            
+            updateReaderAudioUI();
+
+            const container = document.getElementById('reader-ayahs-container');
+            const loader = document.getElementById('reader-loading');
+
+            if (loadedSurahsData[id]) {
+                loader.classList.add('hidden');
+                renderAyahsToReader(id, name);
+            } else {
+                container.innerHTML = '';
+                loader.classList.remove('hidden');
+                try {
+                    const res = await fetch(`https://api.alquran.cloud/v1/surah/${id}/editions/quran-uthmani,ru.kuliev,en.transliteration`);
+                    const data = await res.json();
+                    if (data.code === 200) {
+                        loadedSurahsData[id] = { ar: data.data[0].ayahs, ru: data.data[1].ayahs, tr: data.data[2].ayahs };
+                        loader.classList.add('hidden');
+                        renderAyahsToReader(id, name);
+                    }
+                } catch(e) {
+                    console.error(e);
+                    loader.innerHTML = `<p class="text-red-400 text-sm">Ошибка сети.</p><button onclick="openSurahReader(${id}, '${name}', ${totalAyahs})" class="mt-4 px-4 py-2 bg-emerald-600 rounded-xl text-white active:scale-95">Повторить</button>`;
+                }
+            }
+        }
+
+        function closeSurahReader() {
+            playClick();
+            const modal = document.getElementById('quran-reader-modal');
+            modal.classList.remove('reader-slide-in');
+            setTimeout(() => { modal.classList.add('hidden'); }, 300);
+        }
+
+        function renderAyahsToReader(id, surahName) {
+            const container = document.getElementById('reader-ayahs-container');
+            const data = loadedSurahsData[id];
+            let html = '';
+
+            for (let i = 0; i < data.ar.length; i++) {
+                const globalAyahId = data.ar[i].number;
+                const numberInSurah = data.ar[i].numberInSurah;
+                const arText = data.ar[i].text;
+                const ruText = data.ru[i].text;
+                const trText = data.tr[i].text;
+                
+                const escapedRu = ruText.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                const escapedAr = arText.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                
+                const isSaved = savedAyahs.some(a => a.globalId === globalAyahId);
+                const favColor = isSaved ? 'text-red-400' : 'text-slate-400 hover:text-white';
+                const favClass = isSaved ? 'ph-fill liked-heart' : 'ph';
+
+                html += `
+                <div class="bg-slate-800/80 rounded-2xl p-5 mb-5 border border-emerald-500/20 shadow-lg relative">
+                    <div class="flex justify-between items-center mb-5 border-b border-white/5 pb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs shadow-inner">${numberInSurah}</span>
+                        </div>
+                        <div class="flex gap-4">
+                            <button onclick="copyAyahText('${escapedAr}', '${escapedRu}', '${surahName}', ${numberInSurah})" class="text-slate-400 hover:text-emerald-400 active:scale-90 transition-colors"><i class="ph-bold ph-copy text-2xl"></i></button>
+                            <button onclick="toggleFavoriteAyah(this, ${globalAyahId}, ${id}, ${numberInSurah}, '${escapedAr}', '${escapedRu}', '${trText.replace(/'/g, "\\'")}', '${surahName.replace(/'/g, "\\'")}')" class="${favColor} active:scale-90 transition-colors"><i class="${favClass} ph-heart text-2xl"></i></button>
+                        </div>
+                    </div>
+                    <div class="mb-6">
+                        <p class="font-arabic text-3xl md:text-4xl text-white text-right leading-[2.5] break-words drop-shadow-sm">${arText}</p>
+                    </div>
+                    <div class="mb-4 bg-black/20 rounded-xl p-3 border border-white/5">
+                        <p class="text-[10px] text-emerald-200/50 uppercase tracking-widest font-bold mb-1.5">Транскрипция</p>
+                        <p class="text-[15px] text-emerald-100 italic leading-relaxed font-medium">${trText}</p>
+                    </div>
+                    <div>
+                        <p class="text-[15px] text-slate-200 leading-relaxed">${ruText}</p>
+                    </div>
+                </div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        // Аудио Корана
+        function changeReciter() {
+            playClick(); currentReciterUrl = document.getElementById('reciter-select').value;
+            if (currentAudio) { currentAudio.pause(); currentAudio = null; currentPlayingId = null; updateReaderAudioUI(); }
+        }
+
+        function toggleReaderAudio() {
+            playClick();
+            const id = currentReaderSurahId;
+            if (!id) return;
+
+            if (currentPlayingId === id && currentAudio) {
+                if (currentAudio.paused) { 
+                    currentAudio.play().catch(e => console.log(e)); 
+                } else { 
+                    currentAudio.pause(); 
+                }
+                return;
+            }
+            
+            if (currentAudio) { currentAudio.pause(); }
+            
+            const formattedId = String(id).padStart(3, '0');
+            currentAudio = new Audio(currentReciterUrl + formattedId + ".mp3");
+            
+            currentAudio.addEventListener('play', updateReaderAudioUI);
+            currentAudio.addEventListener('pause', updateReaderAudioUI);
+            currentAudio.addEventListener('ended', updateReaderAudioUI);
+
+            currentAudio.play().then(() => { 
+                currentPlayingId = id; 
+                updateReaderAudioUI(); 
+            }).catch(e => {
+                console.log(e);
+                const btn = document.getElementById('reader-play-btn');
+                btn.classList.replace('bg-emerald-600', 'bg-red-500');
+                setTimeout(() => { btn.classList.replace('bg-red-500', 'bg-emerald-600'); }, 2000);
+            });
+        }
+
+        function updateReaderAudioUI() {
+            const icon = document.getElementById('reader-play-icon');
+            const btn = document.getElementById('reader-play-btn');
+            if (!icon || !btn) return;
+            
+            if (currentAudio && !currentAudio.paused && currentPlayingId === currentReaderSurahId) {
+                icon.className = "ph-fill ph-pause text-xl";
+                if(btn.classList.contains('bg-emerald-600')) {
+                    btn.classList.replace('bg-emerald-600', 'bg-amber-500');
+                    btn.classList.replace('border-emerald-400', 'border-amber-300');
+                }
+            } else {
+                icon.className = "ph-fill ph-play text-xl";
+                if(btn.classList.contains('bg-amber-500')) {
+                    btn.classList.replace('bg-amber-500', 'bg-emerald-600');
+                    btn.classList.replace('border-amber-300', 'border-emerald-400');
+                }
+            }
+        }
+
+        function copyAyahText(ar, ru, surahName, num) {
+            playSound('success');
+            const text = `${ar}\n\n${ru}\n\n[${surahName}, аят ${num}]`;
+            navigator.clipboard.writeText(text).then(() => alert("Аят скопирован!")).catch(() => {
+                const dummy = document.createElement("textarea"); document.body.appendChild(dummy);
+                dummy.value = text; dummy.select(); document.execCommand("copy"); document.body.removeChild(dummy); alert("Аят скопирован!");
+            });
+        }
+
+        // --- ИЗБРАННОЕ ---
+        let favoriteDuas = JSON.parse(localStorage.getItem('maratFavoriteDuas')) || [];
+        let favoriteHadiths = JSON.parse(localStorage.getItem('maratFavoriteHadiths')) || [];
+        let currentFavoritesType = 'hadith'; 
+
+        function toggleFavoriteAyah(btn, globalId, surahId, ayahNum, ar, ru, tr, surahName) {
+            playSound('click');
+            const existingIdx = savedAyahs.findIndex(a => a.globalId === globalId);
+            const icon = btn.querySelector('i');
+            
+            if (existingIdx !== -1) {
+                savedAyahs.splice(existingIdx, 1);
+                icon.classList.replace('ph-fill', 'ph'); icon.classList.remove('liked-heart');
+                btn.classList.replace('text-red-400', 'text-slate-400');
+            } else {
+                savedAyahs.push({ globalId, surahId, ayahNum, ar, ru, tr, surahName });
+                icon.classList.replace('ph', 'ph-fill'); icon.classList.add('liked-heart');
+                btn.classList.replace('text-slate-400', 'text-red-400');
+                if (navigator.vibrate) navigator.vibrate(30);
+            }
+            localStorage.setItem('maratSavedAyahs', JSON.stringify(savedAyahs));
+            if (!document.getElementById('favorites-modal').classList.contains('hidden') && currentFavoritesType === 'ayah') {
+                renderFavoritesList();
+            }
+        }
+
+        function toggleFavoriteDua(btn, globalIdx) {
+            playSound('click'); const dua = cachedDuasList[globalIdx], existingIdx = favoriteDuas.findIndex(d => d.translat === dua.translat), icon = btn.querySelector('i');
+            if (existingIdx !== -1) { favoriteDuas.splice(existingIdx, 1); icon.classList.replace('ph-fill', 'ph'); icon.classList.remove('liked-heart'); btn.classList.replace('text-red-400', 'text-slate-400'); } 
+            else { favoriteDuas.push(dua); icon.classList.replace('ph', 'ph-fill'); icon.classList.add('liked-heart'); btn.classList.replace('text-slate-400', 'text-red-400'); if (navigator.vibrate) navigator.vibrate(30); }
+            localStorage.setItem('maratFavoriteDuas', JSON.stringify(favoriteDuas));
+            if (!document.getElementById('favorites-modal').classList.contains('hidden') && currentFavoritesType === 'dua') renderFavoritesList();
+        }
+
+        function toggleFavoriteHadith(btn, globalIdx) {
+            playSound('click'); const hadith = cachedHadithsList[globalIdx], existingIdx = favoriteHadiths.findIndex(h => h.text === hadith.text), icon = btn.querySelector('i');
+            if (existingIdx !== -1) { favoriteHadiths.splice(existingIdx, 1); icon.classList.replace('ph-fill', 'ph'); icon.classList.remove('liked-heart'); btn.classList.replace('text-red-400', 'text-slate-400'); } 
+            else { favoriteHadiths.push(hadith); icon.classList.replace('ph', 'ph-fill'); icon.classList.add('liked-heart'); btn.classList.replace('text-slate-400', 'text-red-400'); if (navigator.vibrate) navigator.vibrate(30); }
+            localStorage.setItem('maratFavoriteHadiths', JSON.stringify(favoriteHadiths));
+            if (!document.getElementById('favorites-modal').classList.contains('hidden') && currentFavoritesType === 'hadith') renderFavoritesList();
+        }
+
+        function openFavoritesModal(type) {
+            playClick(); currentFavoritesType = type;
+            let title = "Избранное"; let iconClass = "ph-fill ph-star text-amber-400";
+            if(type === 'hadith') { title = "Избранные Хадисы"; }
+            else if(type === 'dua') { title = "Избранные Дуа"; }
+            else if(type === 'ayah') { title = "Избранные Аяты"; iconClass = "ph-fill ph-heart text-red-400"; }
+            
+            document.getElementById('favorites-modal-title').innerHTML = `<i class="${iconClass}"></i> ${title}`;
+            renderFavoritesList();
+            document.getElementById('favorites-modal').classList.remove('hidden'); document.getElementById('favorites-modal').classList.add('flex');
+        }
+        function closeFavoritesModal() { playClick(); document.getElementById('favorites-modal').classList.add('hidden'); document.getElementById('favorites-modal').classList.remove('flex'); }
+
+        function renderFavoritesList() {
+            const list = document.getElementById('favorites-list'); list.innerHTML = '';
+            let arr = [];
+            if(currentFavoritesType === 'hadith') arr = favoriteHadiths;
+            else if(currentFavoritesType === 'dua') arr = favoriteDuas;
+            else if(currentFavoritesType === 'ayah') arr = savedAyahs;
+            
+            if (arr.length === 0) { list.innerHTML = '<div class="text-center text-slate-400 py-10 mt-10"><i class="ph ph-bookmark-simple text-4xl mb-2 opacity-50"></i><p class="text-sm">Список пуст.</p></div>'; return; }
+            
+            const reversedArr = [...arr].reverse();
+            reversedArr.forEach((item, reversedIdx) => {
+                const realIdx = arr.length - 1 - reversedIdx;
+                let textToShow = '', sourceToShow = '';
+                
+                if(currentFavoritesType === 'hadith') { textToShow = `«${item.text}»`; sourceToShow = item.source || item.title; }
+                else if(currentFavoritesType === 'dua') { textToShow = item.translat; sourceToShow = item.source || item.title; }
+                else if(currentFavoritesType === 'ayah') { 
+                    textToShow = item.ru; 
+                    sourceToShow = `${item.surahName}, Аят ${item.ayahNum}`; 
+                    list.innerHTML += `
+                    <div class="bg-slate-700/50 p-5 rounded-2xl border border-slate-600 relative pr-14 shadow-sm shrink-0">
+                        <p class="font-arabic text-xl text-white text-right mb-2 leading-loose">${item.ar}</p>
+                        <p class="text-[13px] text-white/90 italic mb-3 leading-relaxed">${textToShow}</p>
+                        <p class="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">${sourceToShow}</p>
+                        <button onclick="removeFavoriteItem(${realIdx})" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-red-400 hover:bg-red-500 hover:text-white active:scale-95 transition-all"><i class="ph-fill ph-trash"></i></button>
+                    </div>`;
+                    return;
+                }
+                
+                list.innerHTML += `
+                    <div class="bg-slate-700/50 p-4 rounded-2xl border border-slate-600 relative pr-14 shadow-sm shrink-0">
+                        <p class="text-[13px] text-white italic mb-3 leading-relaxed">${textToShow}</p>
+                        <p class="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">${sourceToShow}</p>
+                        <button onclick="removeFavoriteItem(${realIdx})" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-red-400 hover:bg-red-500 hover:text-white active:scale-95 transition-all"><i class="ph-fill ph-trash"></i></button>
+                    </div>`;
+            });
+        }
+
+        function removeFavoriteItem(realIdx) {
+            playClick();
+            if (currentFavoritesType === 'hadith') { favoriteHadiths.splice(realIdx, 1); localStorage.setItem('maratFavoriteHadiths', JSON.stringify(favoriteHadiths)); document.getElementById('hadiths-feed').innerHTML = ''; displayedHadithsCount = 0; loadMoreHadiths(); } 
+            else if(currentFavoritesType === 'dua') { favoriteDuas.splice(realIdx, 1); localStorage.setItem('maratFavoriteDuas', JSON.stringify(favoriteDuas)); document.getElementById('duas-feed').innerHTML = ''; displayedDuasCount = 0; loadMoreDuas(); }
+            else if(currentFavoritesType === 'ayah') { 
+                savedAyahs.splice(realIdx, 1); 
+                localStorage.setItem('maratSavedAyahs', JSON.stringify(savedAyahs)); 
+                if(!document.getElementById('quran-reader-modal').classList.contains('hidden') && currentReaderSurahId) {
+                    renderAyahsToReader(currentReaderSurahId, document.getElementById('reader-surah-name').innerText);
+                }
+            }
+            renderFavoritesList();
+        }
+
+        // === ЗАКЯТ ===
+        function calculateZakat() {
+            playSound('success'); const getVal = id => parseFloat(document.getElementById(id).value) || 0;
+            const net = getVal('zakat-cash') + getVal('zakat-gold') - getVal('zakat-debt'), nisab = getVal('zakat-nisab') || 500000;
+            const resBox = document.getElementById('zakat-result-box'), resText = document.getElementById('zakat-result-text'), resAmount = document.getElementById('zakat-result-amount');
+            resBox.classList.remove('hidden');
+            if (net >= nisab) {
+                resBox.className = "mt-6 p-5 rounded-2xl glass-card border border-emerald-500/50 bg-emerald-900/20 text-center animate-[fadeIn_0.3s_ease-out]";
+                resText.innerHTML = "Сумма вашего закята (2.5%):"; resAmount.innerHTML = new Intl.NumberFormat('ru-RU').format(net * 0.025) + " ₽"; resAmount.className = "text-3xl font-bold text-emerald-400 mt-2 font-mono"; shootConfetti();
+            } else {
+                resBox.className = "mt-6 p-5 rounded-2xl glass-card border border-amber-500/50 bg-amber-900/20 text-center animate-[fadeIn_0.3s_ease-out]";
+                resText.innerHTML = "Нисаб не достигнут."; resAmount.innerHTML = "Закят не обязателен"; resAmount.className = "text-xl font-bold text-amber-400 mt-2";
+            }
+        }
+
+        // === НАВИГАЦИЯ ===
+        function switchTab(tabId) {
+            playSound('tab'); document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active')); document.getElementById(`tab-${tabId}`).classList.add('active');
+            ['namaz', 'dhikr', 'dua', 'hadith', 'quran', 'zakat'].forEach(id => {
+                const btn = document.getElementById(`nav-${id}`); 
+                if(btn) {
+                    btn.classList.remove('text-emerald-400'); 
+                    btn.classList.add('text-slate-400');
+                    const ind = btn.querySelector('.nav-indicator'); 
+                    if (ind) { ind.classList.remove('opacity-100'); ind.classList.add('opacity-0'); }
+                }
+            });
+            const activeBtn = document.getElementById(`nav-${tabId}`); 
+            if(activeBtn) {
+                activeBtn.classList.replace('text-slate-400', 'text-emerald-400');
+                const activeInd = activeBtn.querySelector('.nav-indicator'); 
+                if (activeInd) { activeInd.classList.remove('opacity-0'); activeInd.classList.add('opacity-100'); }
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            
+            if (tabId !== 'quran' && currentAudio && !currentAudio.paused) { 
+                currentAudio.pause(); 
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
